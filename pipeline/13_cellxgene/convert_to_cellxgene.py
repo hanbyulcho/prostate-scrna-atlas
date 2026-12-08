@@ -39,7 +39,7 @@ What the conversion does (see cellxgene_field_mapping.csv for details):
   X    - log1p of counts per 10,000 (natural log) computed from the S4 raw counts, each cell's total
          taken over all Cell Ranger genes before the removal of retired ids, float32.
   layers - not written; each S4 layer needs a rule in cxg_mappings.S4_LAYER_RULES.
-  obsm - every S4 embedding of both seeds, unchanged; varm subset to the retained genes.
+  obsm - every S4 embedding (seed 0), unchanged; varm subset to the retained genes.
   obsp - none (the S4 objects have no obsp); an S4 obsp stops the run.
   uns  - title, organism_ontology_term_id, default_embedding, X_approximate_distribution,
          batch_condition, color palettes re-keyed to the kept columns, and the public-text

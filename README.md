@@ -6,7 +6,7 @@ This repository holds the code of the main processing steps that made the atlas 
 
 - Article: Data Descriptor submitted to Scientific Data.
 - Data: Zenodo, https://doi.org/10.5281/zenodo.19500694.
-- Code: release v1.0.1 of this repository, archived at Zenodo.
+- Code: release v1.1.0 of this repository, archived at Zenodo (all versions: https://doi.org/10.5281/zenodo.24514745).
 - Repository: https://github.com/hanbyulcho/prostate-scrna-atlas
 
 If you use this code or the data, cite the article and both Zenodo deposits.
@@ -19,8 +19,8 @@ Terms used below:
 
 - **Re-call:** a second cell calling by emptyDrops in four studies (47 samples), on the counts left after swappedDrops removed barcode-swapped molecules
 - **First atlas version:** the atlas built before the re-call (not deposited)
-- **Luminal unit:** the luminal cells of one cluster in one sample
-- **Curator:** the author who decided the labels of flagged clusters, of removed cell groups and of luminal units
+- **Luminal cluster** (`cluster_id` in the data deposit): the luminal cells of one sample with one Cell-type annotation cluster number, after merging clusters under 50 cells
+- **Curator:** the author who decided the labels of flagged clusters and of removed cell groups
 
 **1. Barcode swapping** (`02_qc/swap/`)
 
@@ -42,16 +42,14 @@ Terms used below:
 
 - `01_soupx_unit.R`: estimates the ambient-RNA fraction (SoupX) without correcting counts
 
-**5. Copy number** (`08_copy_number/arms/`, `r433`)
+**5. Copy number** (`08_copy_number/`, `r413`)
 
-- `01_pseudobulk_v4.R`: sums raw counts into pseudobulks of luminal units and of reference cell groups
-- `02_cnv_v4.R`: infers arm-level copy number
-- `NG_L5_v2.R`: same, for luminal cells outside the first atlas version in three samples
+- `cnv_score.R`: computes the CNV score of each luminal cluster (`cluster_cnv_score`) from the deposited all-cell files and the 10x reference GTF. Rounded to the deposited 15 significant digits, its scores equal the deposited ones for all 815 clusters.
 
-**6. Luminal labeling rule** (`07_luminal_labels/`, `r433`)
+**6. Luminal labeling rule** (`07_luminal_labels/`)
 
-- `ar_ne_codetection.R`: computes the fraction of each mCRPC unit's cells with AR or KLK3 detected together with CHGA, CHGB or SYP (co-detection)
-- `R_rules_v9.R`: applies the luminal labeling rule
+- `ar_ne_codetection.R`: computes the fraction of each mCRPC luminal cluster's cells with AR or KLK3 detected together with CHGA, CHGB or SYP (co-detection; `r433`)
+- `luminal_labels.py`: applies the article's labeling rule (Table 3) to the per-cluster values of the deposited `luminal_cells_metadata.csv`. Its `luminal_subgroup` and `label_rule_step` equal the deposited ones for all 147,666 cells (`python311`).
 
 **7. Integration** (`05_integration/`)
 
@@ -59,16 +57,12 @@ Terms used below:
 - `luminal/02_r_seurat_luminal.R`: runs Seurat CCA, RPCA and Harmony (`r440_seurat`)
 - `luminal/03_run_python_integration.py`: integrates luminal cells and runs scib-metrics (`python311`, loads `umap_sigma_fix.py`)
 
-**8. Label transfer** (`07_luminal_labels/label_transfer/`, `python311`)
+**8. Benchmark** (`06_benchmark/`, `python311`)
 
-- `S1_soft_knn_primary_v1.py`: transfers labels by scArches weighted kNN (loads `lu_common_v1.py`)
-
-**9. Benchmark** (`06_benchmark/`, `python311`)
-
-- `R1_rescore_scib.py`: scores the stored luminal embeddings on the deposited `luminal_subgroup` labels (loads `umap_sigma_fix.py`). The data deposit's `scib_luminal_raw.csv` holds the means of this script's seed 0 and seed 1 scores.
+- `R1_rescore_scib.py`: scores the seed-0 luminal embeddings on the deposited `luminal_subgroup` labels, with the retrained scANVI given by `--scanvi-npy` (loads `umap_sigma_fix.py`). Cells labeled 'Unassigned', 'Tumor, low CNV', 'Benign, high CNV', 'BPH, high CNV' or 'Normal, high CNV' are not scored. The data deposit's `scib_luminal_raw.csv` holds its scores.
 - `04_scib_tables_figures.py`: makes the score tables and diagnostic plots
 
-**10. CELLxGENE conversion** (`13_cellxgene/`, `cxg`)
+**9. CELLxGENE conversion** (`13_cellxgene/`, `cxg`)
 
 - `convert_to_cellxgene.py`: converts the all-cell and luminal objects to CELLxGENE schema 7.1.0 (loads `cxg_mappings.py`)
 
@@ -77,8 +71,20 @@ Terms used below:
 - `verbatim_functions.R` holds three functions copied unchanged from the first atlas version.
 - `helpers.R` and Sheet1 of `celltype_colorcode_update_17papers.xlsx` turn SingleR labels into atlas cell types.
 - `umap_sigma_fix.py` corrects a sigma = inf from umap-learn 0.5.9.post2 with numba 0.62.1. Uncorrected, this value would distort the UMAPs, BBKNN graphs and kBET scores.
+- To test reproducibility, we reran the UMAP step on the seed-0 scVI embedding of the 147,667 luminal-integration cells (n_neighbors 30, min_dist 0.5). With 18 OpenBLAS threads on 18 visible cores, the coordinates equaled the deposited `X_umap_scvi_seed0` exactly. With 9 OpenBLAS threads, the neighbor graph was identical, but coordinates differed by up to 14.5 units. Reruns from the 147,666 deposited cells or on other CPU models were not tested.
+- The deposited luminal scANVI was retrained from the saved seed-0 scVI model on `luminal_training_class`, with the scANVI and UMAP code of `luminal/03_run_python_integration.py`.
 - For release v1.0, we edited only text, such as comments, messages, file names, paths and text written into outputs. These edits change no cell's label and do not change which cells are kept or removed.
-- Release v1.0.1 changes copy-number reference option b of `02_cnv_v4.R` and `NG_L5_v2.R` to include the unit's own donor. This changes no released `luminal_subgroup`, `nonets_tier` or `luminal_label_flag` value. Release v1.0.1 also corrects the 3' v2 median UMI cutoff in a comment of `R_rules_v9.R` to 988.9, as used for the released labels. It also makes `R_rules_v9.R` set the groups AR+NE+ (co-detection in over half of an AR+/NE+ candidate unit's cells) and DN. This also changes no released value.
+- Release v1.0.1 changed a reference option of the arm-level copy-number scripts and made `R_rules_v9.R` set the AR+NE+ and DN groups. It changed no released label.
+- Release v1.1.0 goes with the revised luminal labels of the data deposit.
+  - It adds `luminal_labels.py`, which applies the article's labeling rule and reproduces every deposited `luminal_subgroup` and `label_rule_step`.
+  - It adds `cnv_score.R`, which reproduces every deposited `cluster_cnv_score` with R 4.1.3 (`env/r413`).
+  - It removes `R_rules_v9.R`, the arm-level copy-number scripts and the label-transfer scripts. They made the earlier labels and made no value of the current deposit.
+  - `ar_ne_codetection.R` reads `cluster_id` of the deposited `all_cells_metadata.csv`, so each cluster's share counts all its cells.
+  - `R1_rescore_scib.py` adds `--scanvi-npy`, which gave the retrained luminal scANVI for the deposited scores.
+  - Comments name seed 0 only, the seed of the deposited embeddings and scores.
+  - The CELLxGENE rules follow the deposited files: seed-0 embeddings, the labeling rule's obs columns and the deposited `sample_metadata.csv`.
+  - The luminal CELLxGENE file's default embedding is now the scVI UMAP, as in the deposited file.
+  - As in the deposited files, L146 and L151 now take the tissue term 'prostate gland', because the deposited `sample_metadata.csv` gives them no prostate zone.
 - Paths to the authors' system begin with a placeholder, such as `<PROJECT_DIR>`, or with a folder set in a `00_env.R` file (not included).
 - `<LEIDEN_ENV>` is the folder of a conda environment with leidenalg 0.10.2 and python-igraph 0.11.8, which `env/` does not record.
 - `04_doublets_cluster_annotate.R` and `04b_restored_cells.R` check the md5 of `verbatim_functions.R`. To run them with the released file, replace 35609a43c33765adf8123294db7914da with 568d299a151c8e1b1e0a5ed9ed189c41 in both.
@@ -91,14 +97,18 @@ Steps and inputs not in this repository include the following.
 - `00_env.R`, `libraries.R`, `basic.info.rds` and `01_prepare_inputs.py`
 - re-call step 1, the emptyDrops check at DropletUtils defaults and step 2 (its rerun for some samples)
 - other steps run for some samples only, such as the epithelial re-clustering in 14 samples
-- the evidence step of the luminal labeling rule, which `R_rules_v9.R` reads
-- applying the curator's decisions and writing the deposited integrated objects and tables, such as the seed-averaged score tables
+- the steps that made the cutoffs of `luminal_labels.py`, including the CNV cutoff
+- the steps that made its per-cluster values, other than the CNV score and the co-detection share
+- the 10x Genomics reference GRCh38-2020-A, whose `genes.gtf` gives the gene positions for `cnv_score.R`
+- the merging of luminal clusters under 50 cells
+- the script that retrained the luminal scANVI on `luminal_training_class`
+- applying the curator's decisions and writing the deposited integrated objects and tables
 - metadata curation, gene-set selection, the comparison with the original papers' labels and the other CELLxGENE steps
 - the code of the article figures
 
 ## Software environments
 
-`env/` records four environments, and `env/versions_summary.tsv` lists their key versions. Cell Ranger 7.1.0 (GRCh38-2020-A) made the count matrices, after bamtofastq (1.4.1 where recorded) for BAM input. We did not test the restore commands below.
+`env/` records five environments, and `env/versions_summary.tsv` lists their key versions. Cell Ranger 7.1.0 (GRCh38-2020-A) made the count matrices, after bamtofastq (1.4.1 where recorded) for BAM input. We did not test the restore commands below.
 
 ```bash
 # env/python311 (Python 3.11.1). torch 2.5.1+cpu is from the PyTorch wheel index.
@@ -111,17 +121,19 @@ conda env create --file env/cxg/environment.yml
 
 ```r
 install.packages("renv", repos = "https://cloud.r-project.org")
+# in env/r413/ with R 4.1.3 (Bioconductor 3.14)
+renv::restore(lockfile = "renv.lock")
 # in env/r433/ with R 4.3.3
 renv::restore(lockfile = "renv.lock", exclude = "ifnb.SeuratData")
 # in env/r440_seurat/ with R 4.4.0
 renv::restore(lockfile = "renv.lock", exclude = c("bluster", "BayesPrism", "panc8.SeuratData"))
 ```
 
-renv cannot restore the excluded packages as recorded, and these scripts do not load them. The `env/r433` lockfile does not list Matrix, which comes with R 4.3.3.
+renv cannot restore the excluded packages as recorded, and these scripts do not load them. The `env/r433` lockfile does not list Matrix, which comes with R 4.3.3. The CNV score used edgeR 3.36.0, limma 3.50.3 and DNAcopy 1.68.0 of `env/r413`. `env/r433` holds later versions of all three. In the `env/r413` lockfile, packages marked RSPM came from a package-manager mirror. Of these, edgeR and DNAcopy are Bioconductor 3.14 packages.
 
 ## Loading the deposited files
 
-The data deposit's README.md describes each file and how to read its tables. In the two `*_integrated.h5ad` files, `X` holds the raw counts and genes are indexed by symbol. Their `obsm` holds each benchmarked method's embedding and UMAP coordinates for seeds 0 and 1 (for BBKNN, UMAP coordinates only). To redraw the article's UMAPs, use `X_umap_scanvi_seed0` for all cells and `X_umap_scanorama_seed0` for luminal cells.
+The data deposit's README.md describes each file and how to read its tables. In the two `*_integrated.h5ad` files, `X` holds the raw counts and genes are indexed by symbol. Their `obsm` holds each benchmarked method's embedding and UMAP coordinates for seed 0 (for BBKNN, UMAP coordinates only). To redraw the article's UMAPs, use `X_umap_scanvi_seed0` for all cells and `X_umap_scvi_seed0` for luminal cells.
 
 In the two `*_cellxgene_v1.h5ad` files, `X` holds log-normalized expression and `raw.X` the raw counts. Their genes are indexed by GENCODE v48 Ensembl identifier, and the atlas cell types are in `author_cell_type`.
 
@@ -150,7 +162,7 @@ allc <- readH5AD("all_cells_integrated.h5ad", reader = "R", use_hdf5 = TRUE)  # 
 
 ## License
 
-MIT (`LICENSE`). `lu_common_v1.py` also keeps the scArches BSD 3-Clause license notice for code adapted from scArches 0.6.1.
+MIT (`LICENSE`).
 
 ## Contact
 

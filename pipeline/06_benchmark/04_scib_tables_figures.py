@@ -1,7 +1,8 @@
 # Code release header: turns the scib-metrics results of one seed into raw and min-max scaled score tables and diagnostic plots.
 # Input: scib_results_prefix.csv of one seed (from 03_run_python_integration.py or R1_rescore_scib.py). BBKNN's PCR comparison is set to NaN.
 # Batch correction and biological conservation are means of five metrics each (NaN skipped). Total = 0.4 x batch correction + 0.6 x biological conservation.
-# Each metric is min-max scaled across methods. A step not included averages seeds 0 and 1. Output names use an internal numbering (Table1-Table4 CSVs and Fig8 plots). Methods: Benchmarking of integration methods.
+# Each metric is min-max scaled across methods. The deposited score tables are those of seed 0. Output names use an internal numbering (Table1-Table4 CSVs and Fig8 plots). Methods: Benchmarking of integration methods.
+# All-cell labels: the benchmark used cell_type labels from before 194 cells were relabeled by a vote of their 30 nearest cells (deposited metadata_dictionary.csv, cell_type). The 138 cells of sample L082 released as Luminal were therefore scored as T cell, their cluster's cell type.
 """04_scib_tables_figures.py - BBKNN fix, min-max scaling, Tables 1-4 CSVs and Figure 8 panels.
 
 Steps:

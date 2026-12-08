@@ -1,10 +1,16 @@
 # Code release header: re-scores the stored luminal embeddings with the scib-metrics Benchmarker on the released labels. No integration is re-run.
-# Input: one stored luminal run folder (input object, embeddings, run_settings.json) and the cell label table (--label-table, md5 checked).
+# Input: one stored luminal run folder (input object, embeddings, run_settings.json), the label table (--label-table, md5 checked)
+# and an optional X_scanvi .npy file (--scanvi-npy, md5 checked).
 # Output: scib_results_*.csv and rescore_settings.json.
-# Cells whose label is in --unlabelled-values (Unassigned for the luminal benchmark) are not scored. Seed, batch key, threads and package versions must equal the run's record.
+# Cells whose label is in --unlabelled-values are not scored. Seed, batch key, threads and package versions must equal the run's record.
+# The deposited luminal scores are those of seed 0, with --labels final, --final-column unified_final_r1, --scanvi-npy and
+# --unlabelled-values Unassigned,Tumor_low_CNV,Benign_high_CNV,BPH_high_CNV,Normal_high_CNV,Not_luminal.
+# The label column held the luminal_subgroup labels written without spaces or commas (such as Benign_high_CNV).
+# It held Not_luminal for the run's one cell that the luminal objects leave out.
+# --scanvi-npy gave the deposited luminal scANVI, retrained on luminal_training_class from the run's saved scVI model.
 # It loads umap_sigma_fix.py from the run's script folder, with the same code as 05_integration/umap_sigma_fix.py. Methods: Benchmarking of integration methods.
 """R1_rescore_scib.py - re-score the stored Luminal-object embeddings (final luminal integration run) with the scIB Benchmarker,
-changing only the label column. No integration is re-run.
+changing only the label column and, with --scanvi-npy, the scANVI embedding. No integration is re-run.
 
 What is the SAME as the run (the run's copy of 03_run_python_integration.py, md5 a1a0c3f97ef9529c71f8939555e98f36):
   * thread guard (visible cores = --threads = every thread variable), imports in the same order, torch threads,
@@ -19,8 +25,10 @@ What is the SAME as the run (the run's copy of 03_run_python_integration.py, md5
 What changes: only the label column and therefore which cells are 'labeled':
   --labels old   : the run's own label column (luminal_scanvi_label), scored = label != 'Unknown' (reproduces
                    the stored tables; used for the small test);
-  --labels final : release_subgroup_value of the label table (luminal_cells_v7_base_v25.csv.gz), joined by
+  --labels final : the --final-column of the label table (cell_id, luminal_object and the labels; not included), joined by
                    cell_id; scored = final label not in --unlabelled-values (default 'Unassigned,Not assessed').
+  --scanvi-npy   : X_scanvi from this .npy file (md5 given by --scanvi-npy-md5) instead of the run's
+                   python/embeddings/X_scanvi.npy; the other embeddings, the cells and the Benchmarker call are unchanged.
 The run's settings (versions, sigma-fix md5, seed, batch key, threads) are read from python/run_settings.json and the
 script stops if this process differs.
 """
@@ -36,6 +44,8 @@ p.add_argument('--final-column', default='release_subgroup_value')
 p.add_argument('--unlabelled-values', default='Unassigned,Not assessed')
 p.add_argument('--embeddings', default=None, help='comma list of obsm keys (default: the run\'s 8, in its order)')
 p.add_argument('--threads', type=int, required=True)
+p.add_argument('--scanvi-npy', default=None, help='X_scanvi from this .npy (the retrained luminal scANVI) instead of the run\'s')
+p.add_argument('--scanvi-npy-md5', default=None, help='required with --scanvi-npy')
 a = p.parse_args()
 
 V18 = '<PROJECT_DIR>/reintegration_v18/scripts'
@@ -187,11 +197,17 @@ assert (hv.index == adata.var_names).all()
 for c in HVG_COLS:
     adata.var[c] = hv[c].values
 adata.var['highly_variable'] = adata.var['highly_variable'].astype(bool)
-# stored Python embeddings as 03 on a resume
+# stored Python embeddings as 03 on a resume; with --scanvi-npy, X_scanvi from that file
+SRC = {k: os.path.join(EMB, k + '.npy') for k in ('X_pca_python', 'X_scanorama', 'X_umap_bbknn', 'X_scvi', 'X_scanvi')}
+if a.scanvi_npy:
+    if not a.scanvi_npy_md5 or md5(a.scanvi_npy) != a.scanvi_npy_md5:
+        sys.exit(f'--scanvi-npy md5 {md5(a.scanvi_npy)} != --scanvi-npy-md5 {a.scanvi_npy_md5}')
+    SRC['X_scanvi'] = os.path.abspath(a.scanvi_npy)
+    REC['scanvi_npy'] = dict(path=SRC['X_scanvi'], md5=a.scanvi_npy_md5, replaces=os.path.join(EMB, 'X_scanvi.npy'))
 for k in ('X_pca_python', 'X_scanorama', 'X_umap_bbknn', 'X_scvi', 'X_scanvi'):
-    adata.obsm[k] = np.load(os.path.join(EMB, k + '.npy'))
+    adata.obsm[k] = np.load(SRC[k])
     assert adata.obsm[k].shape[0] == adata.n_obs
-REC['embedding_md5'] = {k: md5(os.path.join(EMB, k + '.npy')) for k in ('X_scanorama', 'X_umap_bbknn', 'X_scvi', 'X_scanvi')}
+REC['embedding_md5'] = {k: md5(SRC[k]) for k in ('X_scanorama', 'X_umap_bbknn', 'X_scvi', 'X_scanvi')}
 REC['embedding_md5']['r_embeddings.h5'] = md5(S0['r_embeddings'])
 REC['input_md5'] = md5(INPUT)
 

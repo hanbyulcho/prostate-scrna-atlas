@@ -2,8 +2,15 @@
 # Input: the luminal AnnData object (from a preparation script not included) and the Seurat embeddings of 02_r_seurat_luminal.R.
 # Output: embeddings/*.npy, tables/scib_results_*.csv, models/ and run_settings.json.
 # Luminal defaults: 3,000 HVGs and 30 PCs. Unintegrated PCA, CCA, RPCA and Harmony come from the Seurat step, and Scanorama, BBKNN, scVI and scANVI from here.
-# scANVI trains on the luminal training classes ('Unknown' = no class, released as 'unlabeled' in luminal_training_class). With --scib-cells labelled, the Benchmarker scores only cells with a class. Methods: Data integration and batch correction, Benchmarking of integration methods.
-# In the runs, --label-key was luminal_scanvi_label (the luminal training classes) and --scib-cells was labelled.
+# scANVI trains on the --label-key classes ('Unknown' = no class). With --scib-cells labelled, the Benchmarker scores only cells with a class. Methods: Data integration and batch correction, Benchmarking of integration methods.
+# In the runs, --label-key was luminal_scanvi_label, an earlier set of training classes, and --scib-cells was labelled.
+# The deposited luminal scANVI was retrained later from the saved seed-0 scVI model on luminal_training_class ('unlabeled' given as 'Unknown').
+# The retraining script, not included, uses this script's scANVI and UMAP code.
+# To test reproducibility, we reran the UMAP step on the seed-0 scVI embedding of the 147,667 luminal-integration cells (n_neighbors 30, min_dist 0.5).
+# With 18 OpenBLAS threads on 18 visible cores, the coordinates equaled the deposited X_umap_scvi_seed0 exactly.
+# With 9 OpenBLAS threads, the neighbor graph was identical, but coordinates differed by up to 14.5 units.
+# Reruns from the 147,666 deposited cells or on other CPU models were not tested.
+# The test ran on a Xeon Gold 6442Y CPU with numpy 2.3.4 (OpenBLAS 0.3.30) and scipy 1.16.3 (OpenBLAS 0.3.29.dev).
 """03_run_python_integration.py - all-cells or luminal Python integration + scib-metrics benchmark.
 
 Scored cells: --scib-cells labelled|all, REQUIRED for --mode luminal (no default).

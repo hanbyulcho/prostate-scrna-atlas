@@ -17,7 +17,7 @@ This module is the single source of truth for
 `convert_to_cellxgene.py` applies it to the h5ad files.
 
 It holds the decided conversion values, with the S4 layout values written from the S4 objects. The 'keep' rules of
-7 obs columns and of the uns key 'embeddings' block a full run until the author confirms them (OBS_KEEP_CONFIRMED).
+6 obs columns and of the uns key 'embeddings' block a full run until the author confirms them (OBS_KEEP_CONFIRMED).
 A value that is still not decided is the constant PENDING. No value of the pipeline list is PENDING. Step 0 of the
 run script (not included) (preflight()) and every pipeline script check the whole list PIPELINE_NEEDED first and stop, before any
 folder is made, any object is read or any X pass starts, while one of them is PENDING (require_decided)
@@ -51,13 +51,13 @@ def stop(msg, code=2):
 # ----------------------------------------------------------------------------
 REV = "<PROJECT_DIR>"
 PATHS = dict(
-    # S4 release objects: one object per set
-    all_cells=f"{REV}/final_release_objects_v1e/all_cells_integrated.h5ad",
-    luminal=f"{REV}/final_release_objects_v1e/luminal_cells_integrated.h5ad",
-    # metadata v35d, the version pinned here: 163 rows, no included / exclusion_reason columns,
+    # S4 release objects: one object per set (the deposited integrated objects, seed 0 only)
+    all_cells=f"{REV}/final_release_tables_v8/objects/all_cells_integrated.h5ad",
+    luminal=f"{REV}/final_release_tables_v8/objects/luminal_cells_integrated.h5ad",
+    # the deposited metadata, the version pinned here: 163 rows, no included / exclusion_reason columns,
     # 60 columns (N_SAMPLE_COLUMNS) and the library key library_id
-    sample_metadata=f"{REV}/repository_files_v35d_2026-11-22/sample_metadata.csv",
-    metadata_dictionary=f"{REV}/repository_files_v35d_2026-11-22/metadata_dictionary.csv",
+    sample_metadata=f"{REV}/repository_files_v48_2026-12-04/sample_metadata.csv",
+    metadata_dictionary="<input: metadata_dictionary.csv of the data deposit>",  # used only by scripts not included
     # full-run outputs and the S5 small test
     out_dir=f"{REV}/cellxgene_schema_v4",
     smalltest_dir=f"{REV}/final_release_v1/smalltests/S5",
@@ -72,14 +72,15 @@ OUT_NAME = {"all_cells": "all_cells_cellxgene_v1.h5ad", "luminal": "luminal_cell
 # the deposit names of the S4 objects; written to uns['cellxgene_conversion']['source_file']
 PUBLIC_SOURCE_NAME = {"all_cells": "all_cells_integrated.h5ad", "luminal": "luminal_cells_integrated.h5ad"}
 # uns['default_embedding']: all cells X_umap_scanvi_seed0 (primary);
-# Luminal X_umap_scanorama_seed0; obsm keys as in the S4 objects
-DEFAULT_EMBEDDING = {"all_cells": "X_umap_scanvi_seed0", "luminal": "X_umap_scanorama_seed0"}
+# Luminal X_umap_scvi_seed0; obsm keys as in the S4 objects
+DEFAULT_EMBEDDING = {"all_cells": "X_umap_scanvi_seed0", "luminal": "X_umap_scvi_seed0"}
 OBSM_KEY_RX = r"^X_[a-zA-Z][a-zA-Z0-9_.-]*$"  # as cellxgene-schema 7.1.1 validate.py l.1528-1547
 
-# md5 of the sample_metadata.csv the run reads (v35d), computed in the release preparation
-# and equal to the md5 recorded for v35d. The three term maps were
+# md5 of the sample_metadata.csv the run reads (the deposited file). The three term maps were
 # re-checked against this file (ASSAY_MAP, TISSUE_SITE_MAP, ETHNICITY_MAP below). A changed file stops the run.
-SAMPLE_METADATA_MD5 = "b8b98492e2c2dd2b03c734c10c1da9e9"
+# Comments below name v35d, an earlier version. It differs from the deposited file in some per-sample values of
+# 11 columns. For these rules, it differs only in curation_notes, where L141-L152 no longer give a prostate zone.
+SAMPLE_METADATA_MD5 = "b47c3dc74a7130c5481b515c9eb60a55"
 
 # uns['title'] of the two files (the author's decision: "the submitted article title, prefixed with
 # 'All cells - ' or 'Luminal epithelial cells - '"). The article title was taken from the current manuscript and
@@ -117,11 +118,11 @@ def check_versions():
 # Run guards
 # ----------------------------------------------------------------------------
 MIN_FREE_BYTES = 200 * 2 ** 30  # free space kept on the disk of <PROJECT_DIR> (as the run wrapper's start guard)
-# expected output sizes: first-version files plus both seeds' obsm (about 1.2 / 0.4 GB) [estimate]
-EXPECTED_OUTPUT_BYTES = {"all_cells": 24_467_284_169 + 1_200_000_000, "luminal": 8_036_051_793 + 400_000_000}
+# expected output sizes: the deposited CELLxGENE files (seed 0 only)
+EXPECTED_OUTPUT_BYTES = {"all_cells": 24_048_966_049, "luminal": 8_102_808_905}
 N_LIBRARIES = 163          # sample_metadata.csv rows (v35d)
 N_RELEASE_GENES = 36601    # the 36,601 release gene ids
-N_CELLS = {"all_cells": 740975, "luminal": 147667}  # the cell counts of the two S4 objects
+N_CELLS = {"all_cells": 740975, "luminal": 147666}  # the cell counts of the two S4 objects
 N_RETIRED_IDS_V2 = 1142    # from the earlier gene_id_remapping.csv
 N_MT_GENES = 13            # the 13 MT- genes
 
@@ -364,9 +365,11 @@ S4_GENE_ID_SOURCE = "gene_ids"     # "index" or the S4 var column with the Cell 
 S4_GENE_SYMBOL_SOURCE = "index"    # "index" or the S4 var column with the gene symbols
 # The rule sets below (obs, var, layers, uns) are complete for the S4 objects. Each slot's constant is
 # "<record>; <md5>". The md5 is that of the listing (object, file, bytes, md5) of the two S4 objects
-# that the rules were written from. The 'keep' rules of 7 obs columns and of the uns key 'embeddings' need
+# that the rules were written from. The obs rules follow the obs columns of the deposited objects (their md5s).
+# The 'keep' rules of 6 obs columns and of the uns key 'embeddings' need
 # the author's confirmation (OBS_KEEP_CONFIRMED below).
-S4_OBS_RULES_FROM = "S4 object listing; 7c15f97ac0a28a1710a834d43e9a0455"
+S4_OBS_RULES_FROM = ("the deposited integrated objects; luminal d5b926e7a203a47987fd5a363b8eb14f, "
+                     "all cells 84421e3c82afedfd5c24294d05a98b0e")
 S4_VAR_RULES_FROM = "S4 object listing; 7c15f97ac0a28a1710a834d43e9a0455"
 S4_LAYER_RULES_FROM = "S4 object listing; 7c15f97ac0a28a1710a834d43e9a0455"
 S4_UNS_RULES_FROM = "S4 object listing; 7c15f97ac0a28a1710a834d43e9a0455"
@@ -397,17 +400,45 @@ S4_OBS_RULES = {
                        "Finer atlas cell type, renamed to match author_cell_type. Its labels are the 18 atlas cell types, "
                        "with Dendritic_plasmacytoid and Lymphatic_endothelial split from Dendritic and Endothelial cell. "
                        "In luminal_cells_cellxgene_v1.h5ad, its only label is Luminal."),
-    # column names luminal_subgroup and luminal_label_flag
-    # notes without a metadata_dictionary.csv pointer: the v35d dictionary does not cover these obs columns
+    # luminal subgroup label, then the inputs and the step of its labeling rule (luminal_labels.py); notes as in
+    # cellxgene_field_mapping.csv of the data deposit
     "luminal_subgroup": ("keep", "luminal_subgroup",
                          "Putative luminal subgroup label (Methods), missing for cells that are not Luminal."),
-    "luminal_label_flag": ("keep", "luminal_label_flag",
-                           "Reason to use the luminal subgroup label with caution (Usage Notes), missing where there is "
-                           "no flag."),
-    # the 7 other S4 obs columns, each 'keep', so that the CELLxGENE files hold the fields of the S4 objects. A full run
+    "cluster_id": ("keep", "cluster_id",
+                   "Luminal cluster of the cell after merging, '<library_id>_c<n>'. Missing where author_cell_type is not Luminal."),
+    "cluster_cnv_score": ("keep", "cluster_cnv_score",
+                          "CNV score of the cell's luminal cluster, as a float64, missing where author_cell_type is not Luminal."),
+    "label_rule_step": ("keep", "label_rule_step",
+                        "Values and cutoffs that set luminal_subgroup, written out, missing where author_cell_type is not Luminal."),
+    "cluster_before_merge": ("keep", "cluster_before_merge",
+                             "Own Cell-type annotation cluster of the cell before merging, missing where author_cell_type is "
+                             "not Luminal."),
+    "cluster_erg_cpm": ("keep", "cluster_erg_cpm",
+                        "ERG counts per million in the pseudobulk of the cell's luminal cluster, as a float64, missing where "
+                        "author_cell_type is not Luminal."),
+    "cluster_etv1_cpm": ("keep", "cluster_etv1_cpm",
+                         "ETV1 counts per million in the pseudobulk of the cell's luminal cluster, as a float64, missing where "
+                         "author_cell_type is not Luminal."),
+    "cluster_ar_mrna": ("keep", "cluster_ar_mrna",
+                        "AR mRNA, log2(CPM + 1), of the cell's luminal cluster, as a float64, missing outside mCRPC samples."),
+    "cluster_ar_score": ("keep", "cluster_ar_score",
+                         "AR gene-set score of the cell's luminal cluster, as a float64, missing outside mCRPC samples."),
+    "cluster_neuro1_score": ("keep", "cluster_neuro1_score",
+                             "NEURO I score of the cell's luminal cluster, as a float64, missing outside mCRPC samples."),
+    "cluster_neuro2_score": ("keep", "cluster_neuro2_score",
+                             "NEURO II score of the cell's luminal cluster, as a float64, missing outside mCRPC samples."),
+    "cluster_ar_ne_codetection_share": ("keep", "cluster_ar_ne_codetection_share",
+                                        "Share of the luminal cluster's cells that co-detect AR or KLK3 and CHGA, CHGB or SYP, "
+                                        "as a float64, missing outside mCRPC samples."),
+    "cluster_neuro1_mean": ("keep", "cluster_neuro1_mean",
+                            "Mean NEURO I expression, log2(CPM + 1), of the cell's luminal cluster, as a float64, missing "
+                            "outside mCRPC samples."),
+    "cluster_neuro2_mean": ("keep", "cluster_neuro2_mean",
+                            "Mean NEURO II expression, log2(CPM + 1), of the cell's luminal cluster, as a float64, missing "
+                            "outside mCRPC samples."),
+    # the 6 other S4 obs columns, each 'keep', so that the CELLxGENE files hold the fields of the S4 objects. A full run
     # stops until the author confirms them (OBS_KEEP_CONFIRMED). A small test does not check this. dtypes as in the S4
-    # objects (int32, int32, float64, float64, bool, category, category). keep_cat writes the '' of
-    # first_submission_cell_id (cells that are not first-submission cells) as a missing value, which same_column accepts.
+    # objects (int32, int32, float64, float64, bool, category).
     "nCount_RNA_allgenes": ("keep", "nCount_RNA_allgenes",
                             "Number of UMIs of the cell over all 36,601 genes (13 mitochondrial genes included)."),
     "nFeature_RNA_allgenes": ("keep", "nFeature_RNA_allgenes",
@@ -416,19 +447,11 @@ S4_OBS_RULES = {
     "nuclear_fraction_pct": ("keep", "nuclear_fraction_pct",
                              "Intronic UMI fraction of the cell, in percent."),
     "luminal_object": ("keep", "luminal_object",
-                       "True for the cells of the luminal integration (the cells of luminal_cells_cellxgene_v1.h5ad), "
-                       "False for every other cell."),
+                       "True for the cells of luminal_cells_cellxgene_v1.h5ad, False for every other cell."),
     "luminal_training_class": ("keep", "luminal_training_class",
-                               "Luminal training class of the cell in the luminal scANVI training (Benign, BPH, ERG, ETV, "
-                               "nonETS, AR or NEPC). Luminal-integration cells without a class are 'unlabeled', and cells "
-                               "outside that integration are missing."),
-    "first_submission_cell_id": ("keep", "first_submission_cell_id",
-                                 # 2,748 (all cells) and 799 (luminal) L138/L139 cells have an obs index ending
-                                 # in '-2' and this value ending in '-1'
-                                 "Identifier of this cell in the data of the article's first submitted version, for "
-                                 "joining those data. Missing for cells that were not in those data. Where "
-                                 "present, it equals the obs index, except that it ends in '-1' where the obs index ends "
-                                 "in '-2' (L138 and L139)."),
+                               "Luminal training class of the cell in the luminal scANVI training (Benign, BPH, Normal, ERG, "
+                               "ETV, nonETS, AR, NEPC, DN or AR+NE+), equal to luminal_subgroup. Cells of "
+                               "luminal_cells_cellxgene_v1.h5ad without a class are 'unlabeled', and other cells are missing."),
 }
 # var rule: (action, new name, note). The gene id and symbol sources are handled separately.
 S4_VAR_RULES = {
@@ -529,7 +552,7 @@ def rename_training_label_tokens(embeddings, dataset):
     return out
 
 
-# The author's confirmation of the 'keep' rules above (7 S4 obs columns of S4_OBS_RULES and the uns key 'embeddings').
+# The author's confirmation of the 'keep' rules above (6 S4 obs columns of S4_OBS_RULES and the uns key 'embeddings').
 # It is PENDING until the author confirms, then a record of the confirmation. A full run stops while it is PENDING
 # (check_full_run_confirmed). A small test does not check it.
 OBS_KEEP_CONFIRMED = "confirmed by the author"
@@ -758,8 +781,7 @@ TISSUE_LIBRARY_AUTHOR_REVIEW = "no"
 # The libraries those two rows cover: the author's decision counts 12 mixed-tissue libraries (the count, not the ids; the
 # ids are those of the TISSUE_BY_LIBRARY entries below), of which a later decision sets L101-L109, leaving L067,
 # L068 and L071. Only a row made of these libraries takes
-# TISSUE_LIBRARY_AUTHOR_REVIEW. L146 and L151 are set by library, not by these rows; tissue_term
-# stops for them at a site other than 'Prostate'.
+# TISSUE_LIBRARY_AUTHOR_REVIEW.
 TISSUE_LIBRARY_DECIDED = frozenset(["L067", "L068", "L071"] + [f"L{i:03d}" for i in range(101, 110)])
 TISSUE_BY_LIBRARY = {
     **{lib: ("UBERON:0010000",
@@ -767,13 +789,11 @@ TISSUE_BY_LIBRARY = {
        for lib in ("L067", "L068", "L071")},
     **{f"L{i:03d}": ("UBERON:0001434", "'skeletal system'; the source text is kept in tissue_site.")
        for i in range(101, 110)},
-    **{lib: ("UBERON:8410026", "peripheral zone of prostate (zone reported by the source study)")
-       for lib in ("L146", "L151")},  # by name (the earlier zone regex misses their notes)
 }
 PROSTATE_ZONE_RULES = [
     # (regex on curation_notes, term, rationale); peripheral rule widened (earlier: ^PeripheralZone|^Peripheral$).
-    # v35d writes the first curation_notes entry of 20 Prostate libraries as 'zone: <zone> (<source>)' and the bare
-    # '<zone>' for 8 others. So each rule allows an optional 'zone: ' label before the zone.
+    # The deposited file writes the first curation_notes entry of 13 Prostate libraries as 'zone: <zone> (<source>)' and
+    # the bare '<zone>' for 3 others. So each rule allows an optional 'zone: ' label before the zone.
     (r"^(?:zone: )?PeripheralZone|^(?:zone: )?Peripheral\b", "UBERON:8410026", "peripheral zone of prostate (zone reported by the source study; curation_notes)"),
     (r"^(?:zone: )?TransitionZone", "UBERON:8410025", "transition zone of prostate (zone reported by the source study; curation_notes; Henry et al. transition-zone samples include the prostatic urethra)"),
 ]
@@ -866,8 +886,6 @@ def disease_term(r):
 def tissue_term(r):
     """Per-library tissue term: decided library term, else tissue_site with the prostate zone rule."""
     lib, site = r["library_id"], r["tissue_site"]
-    if lib in ("L146", "L151") and site != "Prostate":  # their library term is a prostate zone
-        stop(f"{lib}: tissue_site '{site}' is not 'Prostate', but its library term {TISSUE_BY_LIBRARY[lib][0]} is a prostate zone")
     if lib in TISSUE_BY_LIBRARY:
         return TISSUE_BY_LIBRARY[lib]
     if site == "Prostate":
@@ -991,8 +1009,6 @@ V2_EXPECTED_DIFFERENCES = {
     "assay_ontology_term_id": _libs((1, 10), "L083", (119, 125), "L132", "L133", (135, 139)),            # 25
     "disease_ontology_term_id": _libs("L078", "L079", "L082", "L083", (101, 109), "L110", "L135", "L136"),  # 16
     "development_stage_ontology_term_id": _libs("L128", "L129"),                                         # 2
-    # L146 and L151 (UBERON:8410026 by library) are not on this list: if the earlier
-    # sample_level_schema_fields.csv gives them UBERON:0002367, compare_with_v2 stops step 2 (a safe stop).
     # Check the earlier values against the decided terms and change this list only from that source.
     "tissue_ontology_term_id": _libs("L067", "L068", (101, 109)),                                        # 11
     "self_reported_ethnicity_ontology_term_id": _libs("L138"),                                           # 1

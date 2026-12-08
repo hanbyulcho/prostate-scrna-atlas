@@ -1,7 +1,7 @@
 # Code release header: Seurat v5 CCA, RPCA and Harmony integrations (IntegrateLayers) with UMAPs, for one seed. Output: r_embeddings.h5 and r_seeds.json.
 # Input: 10x HDF5 counts and an obs CSV of the cells (from a preparation script not included). Layers are split by study (Paper_ID_short).
 # Settings: 3,000 variable features and 50 PCs. Neighbors, clusters (resolution 0.5) and UMAPs use dims 1:30. Methods: Data integration and batch correction.
-# --seed N sets set.seed(N) and the seeds of RunPCA, RunUMAP and FindClusters. Two seeds inside IntegrateLayers (CCA and RPCA) stay at 42 in both runs (seeds 0 and 1).
+# --seed N sets set.seed(N) and the seeds of RunPCA, RunUMAP and FindClusters. Two seeds inside IntegrateLayers (CCA and RPCA) stay at 42 whatever --seed is.
 # 02_r_seurat_luminal.R - Seurat v5 CCA / RPCA / Harmony for the luminal benchmark.
 #
 # Integration calls and arguments: split RNA by Paper_ID_short; NormalizeData(); FindVariableFeatures(nfeatures=3000);
